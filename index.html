@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>拌合機側面襯版排料計算</title>
+<meta name="claude:search" content="拌合機側面襯版排料計算：依板材張數規劃耐磨襯板排料的工具。輸入 8'x20' 板材張數與各零件庫存，自動建議能配最多台份的排料數量，每張板最多兩種零件，並以實際零件外形畫出每張板的排料圖。可填最終調整數量並複製結果文字，白底黑字搭配紅色重點。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=Nunito:wght@500;700;800;900&family=Noto+Sans+TC:wght@400;500;700;900&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e0e0e);--ink:light-dark(#111,#f2f2f2);--mut:light-dark(#666,#9a9a9a);--line:light-dark(#d9d9d9,#2c2c2c);--red:#e4002b;--soft:light-dark(#f3f3f3,#1b1b1b);
+--c0:#e4002b;--c1:light-dark(#333,#cfcfcf);--c2:#2a6fdb;--c3:#e08a00}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Archivo","Noto Sans TC",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+h1,h2,.num{font-family:"Archivo","Noto Sans TC",sans-serif;font-stretch:112%;font-weight:800;line-height:1.05}
+input,button{font:inherit;font-size:16px;color:inherit}
+button{cursor:pointer;min-height:44px;padding:0 16px;border:2px solid var(--ink);background:var(--bg);font-weight:600}
+button:focus-visible,input:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.scroll{overflow-x:auto}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{border-top:6px solid var(--ink);padding:18px 0 14px}
+header .wrap{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;justify-content:space-between}
+h1{font-size:clamp(24px,3vw,30px);margin:0;font-stretch:100%}
+header p{margin:0;color:var(--mut);font-size:14px}
+.sum{border-block:1px solid var(--line);background:var(--soft)}
+.sum .wrap{display:grid;grid-template-columns:auto auto minmax(0,1fr);gap:14px 36px;padding-block:16px;align-items:center}
+.lbl{display:block;font-size:13px;color:var(--mut);margin-bottom:4px}
+.stepper{display:flex;gap:6px;align-items:center}
+.stepper input{width:3em;min-height:44px;text-align:center;font-weight:700;font-size:24px;border:2px solid var(--ink);background:var(--bg)}
+.stepper button{min-width:44px;padding:0;font-size:20px}
+.big{font-size:40px;font-stretch:100%}
+.big small{font-size:16px;font-weight:600;margin-left:4px}
+#verdict{margin:0;font-size:16px;max-width:40em}
+#verdict b{color:var(--red)}
+@media(max-width:720px){.sum .wrap{grid-template-columns:auto auto}#verdict{grid-column:1/-1}}
+</style>
+<header><div class="wrap">
+  <div class="ttl">
+    <svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M6 42V8a34 34 0 0 1 34 34Z" fill="#ff6a3d"/><path d="M6 42V24a18 18 0 0 1 18 18Z" fill="#fff" opacity=".9"/><circle cx="14" cy="16" r="2.4" fill="#fff"/><circle cx="30" cy="34" r="2.4" fill="#fff"/></svg>
+    <div><h1>拌合機側面襯版排料計算</h1>
+    <p>拌合機 2M-3M 側面襯板 · SAE1345 耐磨板 8'×20' 16t</p></div>
+  </div>
+  <svg class="deco" viewBox="0 0 300 120" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2"><path d="M10 115V20a95 95 0 0 1 95 95Z"/><path d="M120 115V45a70 70 0 0 1 70 70Z"/><path d="M205 115V60a55 55 0 0 1 55 55Z"/><path d="M270 30h24l-8 14 8 14h-24Z"/></g></svg>
+</div></header>
+
+<section class="sum"><div class="wrap">
+  <div>
+    <span class="lbl">板材張數（6096×2438）</span>
+    <div class="stepper">
+      <button id="pm" aria-label="減一張">−</button>
+      <input id="plates" type="number" min="0" inputmode="numeric" aria-label="板材張數">
+      <button id="pp" aria-label="加一張">＋</button>
+    </div>
+  </div>
+  <div class="stat"><span class="lbl">可配台數</span><div class="big num" id="sets"></div></div>
+  <p id="verdict"></p>
+</div></section>
+
+<style>
+main{padding:28px 0 6px}
+h2{font-size:22px;margin:0 0 6px;font-stretch:100%}
+.hint{color:var(--mut);font-size:14px;margin:0 0 14px;max-width:62em}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th{font-size:13px;color:var(--mut);font-weight:600;text-align:right;padding:8px;border-bottom:3px solid var(--ink);white-space:nowrap}
+th.l,td.l{text-align:left}
+td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+td input{width:5em;min-height:44px;text-align:right;border:1px solid var(--line);background:var(--soft);padding:0 8px}
+td input.chg{border:2px solid var(--red)}
+td.num,td .num{font-size:18px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:8px;vertical-align:-1px}
+td.l b{font-size:18px;margin-right:6px}
+tr.neck td.res{background:color-mix(in srgb,var(--red) 10%,transparent)}
+tr.neck .sets{color:var(--red)}
+tfoot td{border-bottom:0;border-top:3px solid var(--ink);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:10px;margin:16px 0}
+.tools .pri{background:var(--red);border-color:var(--red);color:#fff}
+#toast{min-height:1.5em;color:var(--red);font-size:14px}
+</style>
+<main><div class="wrap">
+  <h2>品項數量</h2>
+  <p class="hint">可填：庫存、最終調整。最終調整預設帶入建議排料，改過的格子會變紅框；合計與可配台數都依最終調整計算。</p>
+  <div class="scroll">
+  <table>
+    <thead><tr><th class="l">品項</th><th>每台用量</th><th>庫存</th><th>建議排料</th><th>最終調整</th><th>合計</th><th>可配台數</th><th>餘數</th></tr></thead>
+    <tbody id="rows"></tbody>
+    <tfoot><tr><td class="l" colspan="2">總計</td><td id="fS"></td><td id="fG"></td><td id="fF"></td><td id="fT"></td><td colspan="2"></td></tr></tfoot>
+  </table>
+  </div>
+  <div class="tools">
+    <button id="copy" class="pri">複製計算結果</button>
+    <button id="resetF">最終調整全部改回建議</button>
+    <button id="undo">復原</button>
+  </div>
+  <div id="toast" role="status"></div>
+</div></main>
+
+<style>
+.layout{padding:8px 0 48px}
+#cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,440px),1fr));gap:14px 20px}
+.card{border-top:2px solid var(--ink);padding:8px 0 0}
+.card h3{margin:0 0 6px;font-size:15px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 14px;align-items:baseline}
+.card h3 .x{color:var(--red)}
+.card ul{margin:0 0 10px;padding:0;list-style:none;display:flex;flex-wrap:wrap;gap:6px 18px}
+.card li b{font-size:18px}
+.card svg{display:block;width:100%;height:auto;background:var(--soft)}
+.card svg .edge{fill:none;stroke:var(--ink);stroke-width:12}
+.card svg path{stroke-width:5;stroke-linejoin:round;fill-rule:evenodd}
+.p0{fill:color-mix(in srgb,var(--c0) 28%,transparent);stroke:var(--c0)}
+.p1{fill:color-mix(in srgb,var(--c1) 28%,transparent);stroke:var(--c1)}
+.p2{fill:color-mix(in srgb,var(--c2) 28%,transparent);stroke:var(--c2)}
+.p3{fill:color-mix(in srgb,var(--c3) 30%,transparent);stroke:var(--c3)}
+.card svg text{font:700 80px "Archivo",sans-serif;fill:var(--ink);text-anchor:middle;dominant-baseline:central}
+.card svg .lf{font-size:70px;fill:var(--mut);font-weight:400}
+.axis{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:4px}
+#note{color:var(--red);font-size:14px;margin:0 0 10px}
+#regen{background:var(--bg);color:var(--ink);border-color:var(--ink)}
+#regen.stale{background:var(--red);border-color:var(--red);color:#fff}
+</style>
+<section class="layout"><div class="wrap">
+  <h2>排料方式</h2>
+  <p class="hint">依「最終調整」的數量繪製，改完數字後按「重新生成排版」更新。沿板長 6096 方向由左往右排，每張板最多 2 種零件；相同排法的板合併顯示。</p>
+  <div class="tools"><button id="regen" class="pri">重新生成排版</button></div>
+  <p id="note"></p>
+  <div id="cards"></div>
+</div></section>
+
+<style>
+:root{--bg:light-dark(#f3f0e9,#12171a);--card:light-dark(#fff,#1b2227);--ink:light-dark(#1b3138,#e9f0f1);--mut:light-dark(#6c7c80,#93a3a8);--line:light-dark(#e7e1d4,#2b353b);--soft:light-dark(#f7f5ef,#222b30);--red:#ff6a3d;--teal:light-dark(#0f5566,#16697d);
+--c0:#ff6a3d;--c1:light-dark(#2b6f7f,#6cc0cf);--c2:#4c7dff;--c3:#f0a202;--sh:0 1px 2px rgb(20 40 45/.06),0 8px 24px rgb(20 40 45/.08)}
+body{font-family:"Nunito","Noto Sans TC",system-ui,sans-serif;background:var(--bg)}
+h1,h2,.num{font-family:"Nunito","Noto Sans TC",sans-serif;font-weight:900;letter-spacing:.01em}
+header{background:var(--teal);color:#fff;border:0;padding:22px 0 54px;position:relative;overflow:hidden}
+header .wrap{align-items:center;flex-wrap:nowrap}
+.ttl{display:flex;gap:14px;align-items:center}
+.logo{width:46px;height:46px;flex:none;background:rgb(255 255 255/.12);border-radius:14px;padding:6px}
+header h1{color:#fff}
+header p{color:#bfe0e6;margin-top:2px}
+.deco{width:260px;flex:none;color:rgb(255 255 255/.18)}
+@media(max-width:720px){.deco{display:none}}
+.sum{background:none;border:0}
+.sum .wrap{background:var(--card);border-radius:22px;box-shadow:var(--sh);margin-top:-34px;position:relative;padding:18px 22px}
+.sum{padding:0 20px}.sum .wrap{max-width:1200px}
+.stepper input{border:2px solid var(--line);border-radius:12px;background:var(--soft)}
+.stepper button{border-radius:12px;border:2px solid var(--line);background:var(--card)}
+.stat{background:linear-gradient(135deg,var(--teal),color-mix(in srgb,var(--teal) 70%,#2aa3a3));color:#fff;border-radius:16px;padding:8px 20px 10px}
+.stat .lbl{color:#cdeaee}
+.big{color:#fff}
+.big.pop{animation:pop .45s ease}
+@keyframes pop{40%{transform:scale(1.15)}}
+#verdict b{color:var(--red)}
+main{padding-top:30px}
+h2{display:flex;align-items:center;gap:10px}
+h2::before{content:"";width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:14px 0 0 var(--c3),28px 0 0 var(--c2);margin-right:30px}
+main .scroll{background:var(--card);border-radius:20px;box-shadow:var(--sh);padding:6px 16px}
+th{border-bottom:2px solid var(--line)}
+tfoot td{border-top:2px solid var(--line)}
+td{border-bottom:1px solid var(--line)}
+tbody tr:last-child td{border-bottom:0}
+tbody tr{transition:background .2s}
+tbody tr:hover td{background:var(--soft)}
+td input{border:2px solid var(--line);border-radius:10px;background:var(--soft);transition:border-color .15s,box-shadow .15s}
+td input:hover{border-color:color-mix(in srgb,var(--teal) 40%,var(--line))}
+td input.chg{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--card))}
+.sw{border-radius:4px}
+tr.neck td.res{background:color-mix(in srgb,var(--red) 12%,transparent)}
+tr.neck td.sets{color:var(--red)}
+tr.neck td.sets::after{content:"卡關";font:700 11px "Noto Sans TC";background:var(--red);color:#fff;border-radius:99px;padding:2px 7px;margin-left:6px;vertical-align:3px}
+button{border-radius:999px;border:2px solid var(--line);background:var(--card);transition:transform .15s,box-shadow .15s,background .15s}
+button:hover{transform:translateY(-1px);box-shadow:var(--sh)}
+button:focus-visible,input:focus-visible{outline:3px solid color-mix(in srgb,var(--red) 70%,transparent)}
+.tools .pri,#regen.stale{background:var(--red);border-color:var(--red);color:#fff}
+#regen{background:var(--teal);border-color:var(--teal);color:#fff}
+#regen.stale{animation:nudge 1.6s ease-in-out infinite}
+@keyframes nudge{50%{box-shadow:0 0 0 6px color-mix(in srgb,var(--red) 25%,transparent)}}
+#toast{font-weight:700}
+.card{background:var(--card);border:0;border-radius:18px;box-shadow:var(--sh);padding:12px 14px 14px}
+.card h3{font-family:"Nunito","Noto Sans TC",sans-serif}
+.card h3 .x{background:color-mix(in srgb,var(--red) 14%,transparent);color:var(--red);border-radius:99px;padding:1px 10px;font-size:13px}
+.card svg{border-radius:10px;background:light-dark(#eef3f4,#10171a)}
+.card svg .edge{stroke:light-dark(#9fb3b8,#3b4a50);stroke-width:10}
+.layout{padding-bottom:60px}
+</style>
+<script>
+{
+// 排料規劃：每張板最多 2 種零件，依序排滿；剩餘空間只補板上已有的零件
+const ITEMS=[
+ {c:'A1',n:'魚尾板',u:4,opts:[{k:'A1h',per:8,len:499},{k:'A1v',per:4,len:291}]},
+ {c:'A2/A3',n:'扇形',u:8,opts:[{k:'A23',per:4,len:659}]},
+ {c:'A4',n:'半扇形',u:4,opts:[{k:'A4',per:5,len:653}]},
+ {c:'A5',n:'半扇形',u:4,opts:[{k:'A5',per:5,len:653}]}];
+const SHEET={len:6096,wid:2438,margin:15};
+function plan(P,stock){
+  const cap=SHEET.len-SHEET.margin; P=Math.max(0,P|0);
+  const rowsFor=(it,need)=>{
+    if(need<=0) return [];
+    const [a,b]=it.opts;
+    if(!b) return Array(Math.ceil(need/a.per)).fill(0);
+    let best=null;
+    for(let k=0;k<=Math.ceil(need/a.per);k++){
+      const r2=Math.ceil(Math.max(0,need-k*a.per)/b.per),L=k*a.len+r2*b.len;
+      if(!best||L<best.L) best={L,k,r2};
+    }
+    return [...Array(best.k).fill(0),...Array(best.r2).fill(1)];
+  };
+  const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
+  const mk=(i,o)=>({item:i,opt:o,per:ITEMS[i].opts[o].per,len:ITEMS[i].opts[o].len});
+  function lay(order,rows){
+    const plates=[];let cur=null;
+    for(const i of order) for(const o of rows[i]){
+      const r=mk(i,o), types=cur?new Set(cur.rows.map(x=>x.item)):null;
+      if(!(cur&&cur.used+r.len<=cap&&(types.has(i)||types.size<2))){
+        if(plates.length>=P) return null;
+        plates.push(cur={used:0,rows:[]});
+      }
+      cur.rows.push(r);cur.used+=r.len;
+    }
+    while(plates.length<P) plates.push({used:0,rows:[]});
+    return plates;
+  }
+  function tryN(N){
+    const rows=ITEMS.map((it,i)=>rowsFor(it,N*it.u-(stock[i]||0)));
+    const act=ITEMS.map((_,i)=>i).filter(i=>rows[i].length);
+    const out=[];
+    for(const ord of perms(act)){const p=lay(ord,rows);if(p) out.push(p)}
+    return out;
+  }
+  function fill(plates){
+    const cut=ITEMS.map(()=>0);
+    plates.forEach(p=>p.rows.forEach(r=>cut[r.item]+=r.per));
+    const sets=i=>((stock[i]||0)+cut[i])/ITEMS[i].u;
+    for(const p of plates){
+      for(let g=0;g<200;g++){
+        let types=[...new Set(p.rows.map(r=>r.item))];
+        if(!types.length) types=ITEMS.map((_,i)=>i); // 空板：挑一種零件排滿
+        types.sort((a,b)=>sets(a)-sets(b));
+        let done=false;
+        for(const i of types){
+          const opts=ITEMS[i].opts.map((o,k)=>k).sort((a,b)=>ITEMS[i].opts[a].len/ITEMS[i].opts[a].per-ITEMS[i].opts[b].len/ITEMS[i].opts[b].per);
+          const k=opts.find(k=>p.used+ITEMS[i].opts[k].len<=cap);
+          if(k!==undefined){const r=mk(i,k);p.rows.push(r);p.used+=r.len;cut[i]+=r.per;done=true;break}
+        }
+        if(!done) break;
+      }
+      // 空間夠時，把每排片數少的排法換成多的
+      for(const r of p.rows) ITEMS[r.item].opts.forEach((o,k)=>{
+        if(o.per>r.per&&p.used-r.len+o.len<=cap){p.used+=o.len-r.len;cut[r.item]+=o.per-r.per;Object.assign(r,mk(r.item,k))}
+      });
+      const first={};p.rows.forEach((r,j)=>{if(!(r.item in first))first[r.item]=j});
+      p.rows.sort((a,b)=>first[a.item]-first[b.item]||a.opt-b.opt);
+    }
+    return cut;
+  }
+  if(!P) return {cap,N:0,cut:ITEMS.map(()=>0),plates:[]};
+  let N=0,cands=tryN(0);
+  for(let n=1;n<2000;n++){const c=tryN(n);if(!c.length)break;N=n;cands=c}
+  let best=null;
+  for(const c of cands){
+    const plates=JSON.parse(JSON.stringify(c)), cut=fill(plates);
+    const sets=ITEMS.map((it,i)=>Math.floor(((stock[i]||0)+cut[i])/it.u));
+    const mixed=plates.filter(p=>new Set(p.rows.map(r=>r.item)).size>1).length;
+    const asc=sets.slice().sort((a,b)=>a-b);
+    const score=[asc[0],-mixed,cut[1],...asc.slice(1),-cut.reduce((a,b)=>a+b,0)];
+    const better=!best||(()=>{for(let j=0;j<score.length;j++){if(score[j]!==best.score[j])return score[j]>best.score[j]}return false})();
+    if(better) best={score,plates,cut};
+  }
+  return {cap,N,cut:best.cut,plates:best.plates};
+}
+
+// 依指定數量排版（最終調整用）：每張板最多 2 種零件，張數不限，取張數最少者
+function layoutFixed(fin){
+  const cap=SHEET.len-SHEET.margin;
+  const rows=ITEMS.map((it,i)=>{
+    let need=fin[i]; if(need<=0) return [];
+    const [a,b]=it.opts; let opts;
+    if(!b) opts=Array(Math.ceil(need/a.per)).fill(0);
+    else{let best=null;for(let k=0;k<=Math.ceil(need/a.per);k++){const r2=Math.ceil(Math.max(0,need-k*a.per)/b.per),L=k*a.len+r2*b.len;if(!best||L<best.L)best={L,k,r2}}
+      opts=[...Array(best.k).fill(0),...Array(best.r2).fill(1)]}
+    return opts.map(o=>{const per=it.opts[o].per,n=Math.min(per,need);need-=n;return {item:i,opt:o,per:n,len:it.opts[o].len}});
+  });
+  const perms=a=>a.length<2?[a]:a.flatMap((x,i)=>perms([...a.slice(0,i),...a.slice(i+1)]).map(p=>[x,...p]));
+  const act=ITEMS.map((_,i)=>i).filter(i=>rows[i].length);
+  let best=null;
+  for(const ord of perms(act)){
+    const plates=[];let cur=null;
+    for(const i of ord) for(const r of rows[i]){
+      const types=cur?new Set(cur.rows.map(x=>x.item)):null;
+      if(!(cur&&cur.used+r.len<=cap&&(types.has(i)||types.size<2))) plates.push(cur={used:0,rows:[]});
+      cur.rows.push({...r});cur.used+=r.len;
+    }
+    const mixed=plates.filter(p=>new Set(p.rows.map(r=>r.item)).size>1).length;
+    if(!best||plates.length<best.plates.length||(plates.length===best.plates.length&&mixed<best.mixed)) best={plates,mixed};
+  }
+  return best?best.plates:[];
+}
+const SH={"A23":[{"d":"M466,1322 -0,1363 8,1424 22,1483 41,1540 65,1594 94,1645 127,1693 165,1738 206,1779 250,1816 298,1850 349,1878 403,1903 459,1922 517,1936 577,1945 638,1948 638,1480 605,1477 575,1467 547,1453 522,1434 501,1411 484,1384 472,1355 466,1322ZM548,1804 533,1806ZM541,1813 540,1798ZM418,1555 403,1557ZM411,1564 409,1549ZM158,1448 143,1449ZM151,1456 150,1441Z","cx":319,"cy":1635},{"d":"M-0,2265 -0,1797 61,1800 121,1809 179,1823 235,1842 289,1866 340,1895 388,1928 432,1966 473,2007 510,2052 544,2100 572,2151 597,2205 616,2262 630,2321 638,2382 172,2423 166,2390 154,2361 137,2334 116,2311 91,2292 63,2277 32,2268 -0,2265ZM237,2189 236,2192 234,2195 231,2197 228,2198 224,2197 221,2195 219,2192 219,2189 219,2185 221,2182 224,2181 228,2180 231,2181 234,2182 236,2185 237,2189ZM107,1940 106,1943 104,1946 101,1948 98,1949 94,1948 91,1946 89,1943 89,1940 89,1936 91,1933 94,1932 98,1931 101,1932 104,1933 106,1936 107,1940ZM496,2297 496,2300 494,2303 491,2305 487,2306 484,2305 481,2303 479,2300 478,2297 479,2293 481,2290 484,2289 487,2288 491,2289 494,2290 496,2293 496,2297Z","cx":319,"cy":2110},{"d":"M-0,1169 -0,701 61,704 121,713 179,727 235,746 289,771 340,799 388,833 432,870 473,911 510,956 544,1004 572,1055 597,1109 616,1166 630,1225 638,1286 172,1327 166,1295 154,1265 137,1238 116,1215 91,1196 63,1182 32,1172 -0,1169ZM107,844 106,848 104,850 101,852 98,853 94,852 91,850 89,848 89,844 89,841 91,838 94,836 98,835 101,836 104,838 106,841 107,844ZM237,1093 236,1097 234,1099 231,1101 228,1102 224,1101 221,1099 219,1097 219,1093 219,1090 221,1087 224,1085 228,1084 231,1085 234,1087 236,1090 237,1093ZM496,1201 496,1205 494,1207 491,1209 487,1210 484,1209 481,1207 479,1205 478,1201 479,1198 481,1195 484,1193 487,1192 491,1193 494,1195 496,1198 496,1201Z","cx":319,"cy":1014},{"d":"M468,221 2,261 10,322 24,381 43,438 67,492 96,543 129,591 167,636 208,677 252,715 300,748 351,777 405,801 461,820 519,834 579,843 640,846 640,378 607,375 577,366 549,351 524,332 503,309 486,282 474,253 468,221ZM550,703 535,704ZM543,711 542,696ZM420,454 405,455ZM413,462 411,447ZM160,346 145,347ZM153,354 152,339Z","cx":321,"cy":533}],"A4":[{"d":"M-0,358 18,359 36,362 53,366 69,373 85,381 100,390 114,402 127,414 138,428 148,443 157,459 163,475 168,492 172,510 173,528 172,546 639,587 641,554 641,522 637,458 626,395 610,334 587,275 559,218 524,163 505,138 485,112 -0,112 -0,358ZM98,145 98,160ZM105,152 90,152ZM398,255 398,270ZM405,262 390,262ZM498,525 498,540ZM505,532 490,532Z","cx":320,"cy":350},{"d":"M641,771 623,769 605,766 588,762 572,755 556,747 541,738 527,726 514,714 502,700 493,685 484,669 478,653 473,636 469,618 468,600 468,582 2,542 0,574 0,606 4,670 15,733 31,794 54,853 82,911 116,965 136,991 156,1016 641,1016 641,771ZM543,983 543,968ZM535,976 550,976ZM243,873 243,858ZM235,866 250,866ZM143,603 143,588ZM135,596 150,596Z","cx":320,"cy":779},{"d":"M-0,1276 18,1277 36,1280 53,1284 69,1291 85,1299 100,1309 114,1320 127,1332 138,1346 148,1361 157,1377 163,1393 168,1410 172,1428 173,1446 172,1464 639,1505 641,1472 641,1440 637,1376 626,1313 610,1252 587,1193 559,1136 524,1081 505,1056 485,1031 -0,1031 -0,1276ZM98,1063 98,1078ZM105,1071 90,1071ZM398,1173 398,1188ZM405,1181 390,1181ZM498,1443 498,1458ZM505,1451 490,1451Z","cx":320,"cy":1268},{"d":"M641,1689 623,1687 606,1684 588,1680 572,1673 556,1665 541,1656 527,1644 514,1632 503,1618 493,1603 485,1587 478,1571 473,1554 470,1536 468,1518 469,1500 3,1460 1,1492 0,1524 5,1588 15,1651 32,1712 54,1771 83,1828 117,1883 136,1909 156,1934 641,1934 641,1689ZM543,1901 543,1886ZM536,1894 551,1894ZM243,1791 243,1776ZM236,1784 251,1784ZM143,1521 143,1506ZM136,1514 151,1514Z","cx":321,"cy":1697},{"d":"M-0,2194 18,2195 36,2198 53,2202 69,2209 85,2217 100,2226 114,2238 127,2250 138,2264 148,2279 157,2295 163,2311 168,2328 172,2346 173,2364 172,2382 639,2423 641,2390 641,2358 637,2294 626,2231 610,2170 587,2111 559,2054 524,1999 505,1974 485,1949 -0,1949 -0,2194ZM98,1981 98,1996ZM105,1989 90,1989ZM398,2091 398,2106ZM405,2099 390,2099ZM498,2361 498,2376ZM505,2369 490,2369Z","cx":320,"cy":2186}],"A5":[{"d":"M4,586 2,554 2,522 6,458 17,395 33,334 56,274 84,217 118,163 137,137 158,112 643,112 643,357 625,359 607,361 590,366 573,373 557,381 543,390 529,402 516,414 504,428 494,443 486,459 479,475 474,492 471,510 470,528 470,546 4,586ZM545,145 545,160ZM552,152 537,152ZM245,255 245,270ZM252,262 237,262ZM145,525 145,540ZM152,532 137,532Z","cx":322,"cy":349},{"d":"M639,541 641,573 641,605 637,669 626,732 610,793 587,853 559,910 525,964 505,990 485,1015 0,1015 0,770 18,769 36,766 53,761 69,755 85,747 100,737 114,726 127,713 139,699 149,684 157,669 163,652 168,635 172,618 173,600 173,582 639,541ZM98,982 98,967ZM91,975 106,975ZM398,872 398,857ZM391,865 406,865ZM498,602 498,587ZM491,595 506,595Z","cx":321,"cy":778},{"d":"M4,1505 2,1472 2,1440 6,1376 17,1313 33,1252 56,1193 84,1136 118,1081 137,1055 158,1030 643,1030 643,1275 625,1277 607,1280 590,1284 573,1291 557,1299 543,1308 529,1320 516,1332 504,1346 494,1361 486,1377 479,1393 474,1410 471,1428 470,1446 470,1464 4,1505ZM545,1063 545,1078ZM552,1070 537,1070ZM245,1173 245,1188ZM252,1180 237,1180ZM145,1443 145,1458ZM152,1450 137,1450Z","cx":322,"cy":1267},{"d":"M639,1459 641,1491 641,1523 637,1587 626,1650 610,1711 587,1771 559,1828 525,1882 505,1908 485,1933 0,1933 0,1688 18,1687 36,1684 53,1679 69,1673 85,1665 100,1655 114,1644 127,1631 139,1617 149,1602 157,1587 163,1570 168,1553 172,1536 173,1518 173,1500 639,1459ZM98,1901 98,1886ZM91,1893 106,1893ZM398,1791 398,1776ZM391,1783 406,1783ZM498,1521 498,1506ZM491,1513 506,1513Z","cx":321,"cy":1696},{"d":"M4,2423 2,2390 2,2358 6,2294 17,2231 33,2170 56,2111 84,2054 118,1999 137,1974 158,1949 643,1949 643,2194 625,2195 607,2198 590,2202 573,2209 557,2217 543,2226 529,2238 516,2250 504,2264 494,2279 486,2295 479,2311 474,2328 471,2346 470,2364 470,2382 4,2423ZM545,1981 545,1996ZM552,1989 537,1989ZM245,2091 245,2106ZM252,2099 237,2099ZM145,2361 145,2376ZM152,2369 137,2369Z","cx":322,"cy":2186}],"A1h":[{"d":"M484,1856 368,1994 484,2132 -0,2132 -0,1856 484,1856ZM298,1986 298,2001ZM305,1994 290,1994ZM98,1986 98,2001ZM105,1994 90,1994Z","cx":242,"cy":1994},{"d":"M484,2147 368,2285 484,2423 -0,2423 -0,2147 484,2147ZM298,2277 298,2292ZM305,2285 290,2285ZM98,2277 98,2292ZM105,2285 90,2285Z","cx":242,"cy":2285},{"d":"M484,1565 368,1703 484,1841 -0,1841 -0,1565 484,1565ZM298,1695 298,1710ZM305,1703 290,1703ZM98,1695 98,1710ZM105,1703 90,1703Z","cx":242,"cy":1703},{"d":"M484,1274 368,1412 484,1550 -0,1550 -0,1274 484,1274ZM298,1404 298,1419ZM305,1412 290,1412ZM98,1404 98,1419ZM105,1412 90,1412Z","cx":242,"cy":1412},{"d":"M484,983 368,1121 484,1259 -0,1259 -0,983 484,983ZM298,1113 298,1128ZM305,1121 290,1121ZM98,1113 98,1128ZM105,1121 90,1121Z","cx":242,"cy":1121},{"d":"M484,692 368,830 484,968 -0,968 -0,692 484,692ZM298,822 298,837ZM305,830 290,830ZM98,822 98,837ZM105,830 90,830Z","cx":242,"cy":830},{"d":"M484,401 368,539 484,677 -0,677 -0,401 484,401ZM298,531 298,546ZM305,539 290,539ZM98,531 98,546ZM105,539 90,539Z","cx":242,"cy":539},{"d":"M484,110 368,248 484,386 -0,386 -0,110 484,110ZM298,240 298,255ZM305,248 290,248ZM98,240 98,255ZM105,248 90,248Z","cx":242,"cy":248}],"A1v":[{"d":"M0,15 138,131 276,15 276,499 0,499 0,15ZM130,201 145,201ZM138,194 138,209ZM130,401 145,401ZM138,394 138,409Z","cx":138,"cy":257},{"d":"M0,514 138,630 276,514 276,998 0,998 0,514ZM130,700 145,700ZM138,693 138,708ZM130,900 145,900ZM138,893 138,908Z","cx":138,"cy":756},{"d":"M0,1013 138,1129 276,1013 276,1497 0,1497 0,1013ZM130,1199 145,1199ZM138,1192 138,1207ZM130,1399 145,1399ZM138,1392 138,1407Z","cx":138,"cy":1255},{"d":"M0,1512 138,1628 276,1512 276,1996 0,1996 0,1512ZM130,1698 145,1698ZM138,1691 138,1706ZM130,1898 145,1898ZM138,1891 138,1906Z","cx":138,"cy":1754}]};
+for(const k in SH) SH[k].sort((a,b)=>a.cy-b.cy||a.cx-b.cx);
+const KEY='spareCalc.v3';
+const DEF={plates:4,stock:[27,7,25,14],f:[null,null,null,null]};
+const $=id=>document.getElementById(id);
+const n0=v=>Math.max(0,Math.floor(+v||0));
+let st,hist=[];
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!Array.isArray(st.stock)||st.stock.length!==ITEMS.length)st=structuredClone(DEF);
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const snap=()=>{hist.push(JSON.stringify(st));if(hist.length>50)hist.shift()};
+const full=it=>`${it.c} ${it.n}`;
+
+$('rows').innerHTML=ITEMS.map((it,i)=>`<tr data-i="${i}">
+  <td class="l"><span class="sw" style="background:var(--c${i})"></span><b>${it.c}</b>${it.n}</td>
+  <td>${it.u}</td>
+  <td><input type="number" min="0" inputmode="numeric" data-k="stock" aria-label="${it.c} 庫存"></td>
+  <td class="sug"></td>
+  <td><input type="number" min="0" inputmode="numeric" data-k="f" aria-label="${it.c} 最終調整"></td>
+  <td class="res tot"></td><td class="res sets num"></td><td class="res rem"></td></tr>`).join('');
+
+let lastPlates=null,R=null,drawnSig=null,drawnOver='',curFin=null;
+function update(){
+  R=plan(n0(st.plates),st.stock.map(n0));
+  if(document.activeElement!==$('plates'))$('plates').value=st.plates;
+  const fin=ITEMS.map((_,i)=>st.f[i]===null||st.f[i]===undefined?R.cut[i]:n0(st.f[i]));
+  const tot=fin.map((f,i)=>f+n0(st.stock[i]));
+  const sets=tot.map((t,i)=>Math.floor(t/ITEMS[i].u)), min=Math.min(...sets);
+  const sugSets=Math.min(...R.cut.map((c,i)=>Math.floor((c+n0(st.stock[i]))/ITEMS[i].u)));
+  [...$('rows').children].forEach((tr,i)=>{
+    const [si,fi]=tr.querySelectorAll('input');
+    if(document.activeElement!==si) si.value=st.stock[i];
+    if(document.activeElement!==fi) fi.value=fin[i];
+    fi.classList.toggle('chg',fin[i]!==R.cut[i]);
+    tr.className=sets[i]===min?'neck':'';
+    tr.querySelector('.sug').textContent=R.cut[i];
+    tr.querySelector('.tot').textContent=tot[i];
+    tr.querySelector('.sets').textContent=sets[i];
+    tr.querySelector('.rem').textContent=tot[i]%ITEMS[i].u;
+  });
+  const sum=a=>a.reduce((x,y)=>x+y,0);
+  $('fS').textContent=sum(st.stock.map(n0));$('fG').textContent=sum(R.cut);$('fF').textContent=sum(fin);$('fT').textContent=sum(tot);
+  if($('sets').dataset.v!==String(min)){$('sets').dataset.v=min;$('sets').classList.remove('pop');void $('sets').offsetWidth;$('sets').classList.add('pop')}
+  $('sets').innerHTML=`${min}<small>台份</small>`;
+  const P=n0(st.plates);
+  const neck=ITEMS.filter((_,i)=>sets[i]===min).map(it=>it.c).join('、');
+  const changed=fin.some((f,i)=>f!==R.cut[i]);
+  $('verdict').innerHTML=!P?'請輸入板材張數。':
+    `${P} 張板建議排 ${sum(R.cut)} 片，加上庫存可配 <b>${sugSets} 台份</b>。`+
+    (changed?`依最終調整為 <b>${min} 台份</b>，`:'')+`卡在 <b>${neck}</b>。`;
+  const sig=JSON.stringify(fin);
+  if(drawnSig===null){drawCards(fin);}
+  const stale=drawnSig!==sig;
+  $('regen').classList.toggle('stale',stale);
+  $('note').textContent=stale?'數字已變更，排料圖尚未更新，請按「重新生成排版」。':(drawnOver||'');
+  curFin=fin;
+  save();
+}
+
+function drawCards(fin){
+  const L=SHEET.len,W=SHEET.wid,M=SHEET.margin;
+  drawnSig=JSON.stringify(fin);
+  const same=fin.every((f,i)=>f===R.cut[i]);
+  const plates=same?R.plates:layoutFixed(fin);
+  const P=n0(st.plates);
+  drawnOver=plates.filter(p=>p.rows.length).length>P?`依最終調整需要 ${plates.filter(p=>p.rows.length).length} 張板，超過輸入的 ${P} 張。`:'';
+  const cap=SHEET.len-SHEET.margin;
+  lastPlates=plates.filter(p=>p.rows.length);
+  const ps=plates.filter(p=>p.rows.length).map((p,i)=>({p,types:new Set(p.rows.map(r=>r.item)).size}));
+  ps.sort((a,b)=>a.types-b.types||(a.p.rows[0]?.item??9)-(b.p.rows[0]?.item??9));
+  const groups=[];
+  ps.forEach(({p})=>{
+    const sig=p.rows.map(r=>r.item+':'+r.opt+':'+r.per).join(',');
+    const g=groups.find(g=>g.sig===sig); if(g) g.n++; else groups.push({sig,p,n:1});
+  });
+  let no=1;
+  $('cards').innerHTML=groups.map(g=>{
+    const a=no, b=no+g.n-1; no+=g.n;
+    const sum=[];
+    g.p.rows.forEach(r=>{const k=r.item+':'+r.opt+':'+r.per;let s=sum.find(s=>s.k===k);if(!s)sum.push(s={k,r,n:0});s.n++});
+    const li=sum.map(s=>{const it=ITEMS[s.r.item];
+      return `<li><span class="sw" style="background:var(--c${s.r.item})"></span>${full(it)}${it.opts.length>1?(s.r.opt?'（直放）':'（橫放）'):''}：${s.n} 排 × ${s.r.per} = <b>${s.n*s.r.per}</b> 片</li>`}).join('');
+    let x=M, svg='';
+    for(const r of g.p.rows){
+      const key=ITEMS[r.item].opts[r.opt].k;
+      svg+=`<g transform="translate(${x - (key==='A1v'?0:0)},0)">`+SH[key].slice(0,r.per).map(pc=>`<path class="p${r.item}" d="${pc.d}"/><text x="${pc.cx}" y="${pc.cy}">${ITEMS[r.item].c}</text>`).join('')+'</g>';
+      x+=r.len;
+    }
+    const left=cap-g.p.used;
+    if(left>=150) svg+=`<text class="lf" x="${x+left/2}" y="${W/2}" transform="rotate(-90 ${x+left/2} ${W/2})">剩 ${left}</text>`;
+    const cnt=g.p.rows.reduce((s,r)=>s+r.per,0);
+    return `<div class="card"><h3>SAE1345 耐磨板 8'x20'x16t<span class="x">${g.n} 張</span></h3>
+      <svg viewBox="-10 -10 ${L+20} ${W+20}" role="img" aria-label="第 ${a} 張排料圖"><rect class="edge" x="0" y="0" width="${L}" height="${W}"/>${svg}</svg>
+</div>`;
+  }).join('')||'<p class="hint">沒有板材。</p>';
+}
+
+$('rows').addEventListener('focusin',e=>{if(e.target.dataset.k)snap()});
+$('rows').addEventListener('input',e=>{
+  const k=e.target.dataset.k; if(!k) return;
+  const i=+e.target.closest('tr').dataset.i;
+  if(k==='stock'){st.stock[i]=n0(e.target.value)}
+  else st.f[i]=e.target.value===''?null:n0(e.target.value);
+  update();
+});
+$('plates').addEventListener('focus',snap);
+$('plates').addEventListener('input',e=>{st.plates=n0(e.target.value);update()});
+$('pm').onclick=()=>{snap();st.plates=Math.max(0,n0(st.plates)-1);update()};
+$('pp').onclick=()=>{snap();st.plates=n0(st.plates)+1;update()};
+$('regen').onclick=()=>{if(!curFin)return;drawCards(curFin);update();toast('排版已更新')};
+$('resetF').onclick=()=>{snap();st.f=ITEMS.map(()=>null);update();toast('最終調整已改回建議排料')};
+$('undo').onclick=()=>{const h=hist.pop();if(!h)return toast('沒有可復原的步驟');st=JSON.parse(h);update()};
+$('copy').onclick=async()=>{
+  const fin=ITEMS.map((_,i)=>st.f[i]===null||st.f[i]===undefined?R.cut[i]:n0(st.f[i]));
+  const d=new Date(),ds=`${d.getFullYear()}/${d.getMonth()+1}/${d.getDate()}`;
+  const tot=fin.map((f,i)=>f+n0(st.stock[i])), sets=tot.map((t,i)=>Math.floor(t/ITEMS[i].u));
+  let t=`拌合機 2M-3M 側面襯板　SAE1345 耐磨板 8'×20' 16t　${ds}\n板材 ${st.plates} 張 → 可配 ${Math.min(...sets)} 台份\n\n【排料數量】\n`;
+  t+=ITEMS.map((it,i)=>`${full(it)}：排 ${fin[i]} 片（庫存 ${n0(st.stock[i])}，合計 ${tot[i]}，可配 ${sets[i]} 台，餘 ${tot[i]%it.u}）`).join('\n');
+  t+='\n\n【排料方式】\n';
+  (lastPlates||R.plates).forEach((p,bi)=>{
+    const sum=[];p.rows.forEach(r=>{const k=r.item+':'+r.opt+':'+r.per;let s=sum.find(s=>s.k===k);if(!s)sum.push(s={k,r,n:0});s.n++});
+    t+=`第 ${bi+1} 張：`+sum.map(s=>`${ITEMS[s.r.item].c} ${s.n}排×${s.r.per}=${s.n*s.r.per}片`).join('、')+'\n';
+  });
+  try{await navigator.clipboard.writeText(t);toast('已複製')}catch(e){toast('瀏覽器不允許複製，請手動選取')}
+};
+let tt;function toast(m){$('toast').textContent=m;clearTimeout(tt);tt=setTimeout(()=>$('toast').textContent='',3500)}
+update();
+}
+</script>
+</body>
+</html>
